@@ -1,3 +1,16 @@
+import {
+  ArrowRight,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  Package,
+  Phone,
+  ShieldCheck,
+  Truck,
+  User,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext.js';
@@ -31,7 +44,7 @@ export default function LoginPage() {
       const nextRole = data.role || data.customer?.role;
       navigate(nextRole === 'agent' ? '/agent' : '/my-parcels');
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please try again.');
+      setError(err.message || 'Authentication failed.');
     } finally {
       setSubmitting(false);
     }
@@ -40,13 +53,13 @@ export default function LoginPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!email.trim() || !password.trim()) {
-      setError('Please enter both email and password.');
+      setError('Email and password are required.');
       return;
     }
 
     if (mode === 'register') {
       if (!name.trim() || !phone.trim()) {
-        setError('Please enter your full name and 10-digit phone number.');
+        setError('Name and 10-digit phone are required.');
         return;
       }
       await performAuth('/api/v1/auth/register', {
@@ -67,25 +80,42 @@ export default function LoginPage() {
   return (
     <section className="page-container login-layout">
       <div className="hero-panel">
-        <span className="eyebrow">Regional Courier Platform</span>
-        <h1>Track &amp; dispatch parcels without spreadsheets.</h1>
+        <span className="eyebrow">
+          <Truck size={13} />
+          <span>Regional Courier</span>
+        </span>
+        <h1>Fast, clear parcel dispatch.</h1>
         <p className="hero-copy">
-          SwiftParcel replaces phone bookings and manual logs with instant
-          booking estimates, live parcel tracking, and role-based dispatch.
+          Instant estimates, live tracking, and zero guesswork.
         </p>
 
         <div className="feature-list">
           <div className="feature-item">
-            <strong>Transparent Pricing</strong>
-            <span>₹50 base + ₹20/kg (1.5× for Express)</span>
+            <span className="feature-icon">
+              <Zap size={18} />
+            </span>
+            <div>
+              <strong>Instant Pricing</strong>
+              <span>₹50 base + ₹20/kg · 1.5× Express</span>
+            </div>
           </div>
           <div className="feature-item">
-            <strong>Live Status Badges</strong>
-            <span>Booked, In Transit, Out for Delivery, Delivered</span>
+            <span className="feature-icon">
+              <MapPin size={18} />
+            </span>
+            <div>
+              <strong>Live Tracking</strong>
+              <span>Real-time shipment status</span>
+            </div>
           </div>
           <div className="feature-item">
-            <strong>Role-Based Access</strong>
-            <span>Separate customer tracking &amp; delivery agent dispatch</span>
+            <span className="feature-icon">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <strong>Role Access</strong>
+              <span>Customer &amp; Agent workspaces</span>
+            </div>
           </div>
         </div>
       </div>
@@ -93,21 +123,25 @@ export default function LoginPage() {
       <div className="card login-card">
         {token ? (
           <div className="signed-in-box">
-            <h2>Active Session</h2>
-            <p>
-              Signed in as <strong>{customer?.name || customer?.email}</strong>{' '}
-              ({role}).
-            </p>
+            <div className="session-badge">
+              <ShieldCheck size={16} />
+              <span>Active Session</span>
+            </div>
+            <h2>{customer?.name || customer?.email}</h2>
+            <p className="card-subtitle">Signed in as {role}</p>
             <div className="form-actions">
               <Link to="/book" className="btn btn-primary">
-                Book a Parcel
+                <Package size={15} />
+                <span>Book Parcel</span>
               </Link>
               <Link to="/my-parcels" className="btn btn-secondary">
-                View My Parcels
+                <span>My Parcels</span>
+                <ArrowRight size={15} />
               </Link>
               {role === 'agent' && (
                 <Link to="/agent" className="btn btn-secondary">
-                  Open Agent Panel
+                  <Truck size={15} />
+                  <span>Agent Panel</span>
                 </Link>
               )}
               <button
@@ -115,7 +149,8 @@ export default function LoginPage() {
                 className="btn btn-danger-outline"
                 onClick={logout}
               >
-                Logout
+                <LogOut size={15} />
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -144,15 +179,15 @@ export default function LoginPage() {
                   setError('');
                 }}
               >
-                Create Account
+                Register
               </button>
             </div>
 
-            <h2>{mode === 'login' ? 'Sign in to SwiftParcel' : 'Create an account'}</h2>
+            <h2>{mode === 'login' ? 'Welcome back' : 'Create account'}</h2>
             <p className="card-subtitle">
               {mode === 'login'
-                ? 'Authenticate against the SwiftParcel backend API.'
-                : 'Register a new Customer or Delivery Agent account.'}
+                ? 'Sign in to book and track shipments.'
+                : 'Register a customer account in seconds.'}
             </p>
 
             {error && <div className="alert alert-error">{error}</div>}
@@ -162,46 +197,58 @@ export default function LoginPage() {
                 <>
                   <label className="field">
                     <span>Full Name</span>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Aarav Patel"
-                    />
+                    <div className="input-icon-wrap">
+                      <User size={16} className="input-icon" />
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Aarav Patel"
+                      />
+                    </div>
                   </label>
 
                   <label className="field">
-                    <span>Phone (10 digits)</span>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="9876543210"
-                    />
+                    <span>Phone</span>
+                    <div className="input-icon-wrap">
+                      <Phone size={16} className="input-icon" />
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="9876543210"
+                      />
+                    </div>
                   </label>
                 </>
               )}
 
               <label className="field">
                 <span>Email</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="customer@swiftparcel.in"
-                  autoComplete="email"
-                />
+                <div className="input-icon-wrap">
+                  <Mail size={16} className="input-icon" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="customer@swiftparcel.in"
+                    autoComplete="email"
+                  />
+                </div>
               </label>
 
               <label className="field">
                 <span>Password</span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                />
+                <div className="input-icon-wrap">
+                  <Lock size={16} className="input-icon" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  />
+                </div>
               </label>
 
               <button
@@ -209,16 +256,19 @@ export default function LoginPage() {
                 className="btn btn-primary btn-block"
                 disabled={submitting}
               >
-                {submitting
-                  ? 'Please wait...'
-                  : mode === 'login'
-                    ? 'Sign In'
-                    : 'Register'}
+                <span>
+                  {submitting
+                    ? 'Please wait...'
+                    : mode === 'login'
+                      ? 'Sign In'
+                      : 'Create Account'}
+                </span>
+                <ArrowRight size={16} />
               </button>
             </form>
 
             <div className="demo-divider">
-              <span>Seeded Demo Accounts</span>
+              <span>Quick Demo</span>
             </div>
 
             <div className="demo-actions">
@@ -233,7 +283,8 @@ export default function LoginPage() {
                   })
                 }
               >
-                Demo Customer
+                <User size={15} />
+                <span>Customer</span>
               </button>
               <button
                 type="button"
@@ -246,7 +297,8 @@ export default function LoginPage() {
                   })
                 }
               >
-                Demo Agent
+                <Truck size={15} />
+                <span>Agent</span>
               </button>
             </div>
           </>

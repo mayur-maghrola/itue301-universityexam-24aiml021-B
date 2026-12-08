@@ -1,3 +1,12 @@
+import {
+  LogIn,
+  LogOut,
+  Package,
+  PackagePlus,
+  ShieldCheck,
+  Truck,
+  User,
+} from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext.js';
 
@@ -18,22 +27,28 @@ export default function NavBar() {
     <header className="navbar">
       <div className="navbar-inner">
         <Link to="/" className="brand-link">
-          <span className="brand-badge">SP</span>
+          <span className="brand-badge">
+            <Truck size={18} strokeWidth={2.2} />
+          </span>
           <span className="brand-text">SwiftParcel</span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
           <Link to="/" className={linkClass('/')}>
-            Login
+            <LogIn size={15} />
+            <span>Login</span>
           </Link>
           <Link to="/book" className={linkClass('/book')}>
-            Book Parcel
+            <PackagePlus size={15} />
+            <span>Book</span>
           </Link>
           <Link to="/my-parcels" className={linkClass('/my-parcels')}>
-            My Parcels
+            <Package size={15} />
+            <span>My Parcels</span>
           </Link>
           <Link to="/agent" className={linkClass('/agent')}>
-            Agent Panel
+            <ShieldCheck size={15} />
+            <span>Agent</span>
           </Link>
         </nav>
 
@@ -41,7 +56,8 @@ export default function NavBar() {
           {token ? (
             <>
               <span className="user-chip">
-                {customer?.name || 'User'}
+                <User size={14} />
+                <span>{customer?.name || 'Account'}</span>
                 <span className="role-badge">{role}</span>
               </span>
               <button
@@ -49,11 +65,12 @@ export default function NavBar() {
                 className="btn btn-ghost"
                 onClick={handleLogout}
               >
-                Logout
+                <LogOut size={14} />
+                <span>Logout</span>
               </button>
             </>
           ) : (
-            <span className="guest-status">Not signed in</span>
+            <span className="guest-status">Guest</span>
           )}
         </div>
       </div>

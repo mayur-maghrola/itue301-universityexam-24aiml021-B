@@ -1,3 +1,14 @@
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  IndianRupee,
+  MapPin,
+  PackageCheck,
+  Scale,
+  Truck,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext.js';
@@ -33,7 +44,7 @@ export default function BookParcelPage() {
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message || 'Unable to load operational hubs.');
+          setError(err.message || 'Unable to load hubs.');
         }
       } finally {
         if (!ignore) {
@@ -57,11 +68,11 @@ export default function BookParcelPage() {
 
     const parsedWeight = Number(weightKg);
     if (!originHubId) {
-      setError('Please select an origin hub.');
+      setError('Select an origin hub.');
       return;
     }
     if (!destinationCity.trim()) {
-      setError('Please enter a destination city.');
+      setError('Enter a destination city.');
       return;
     }
     if (!Number.isFinite(parsedWeight) || parsedWeight < 0.1 || parsedWeight > 30) {
@@ -89,7 +100,7 @@ export default function BookParcelPage() {
         navigate('/', { replace: true });
         return;
       }
-      setError(err.message || 'Unable to book parcel. Please try again.');
+      setError(err.message || 'Unable to book parcel.');
     } finally {
       setSubmitting(false);
     }
@@ -99,10 +110,11 @@ export default function BookParcelPage() {
     <section className="page-container">
       <div className="page-header">
         <div>
-          <h1>Book a Parcel</h1>
-          <p className="page-subtitle">
-            Schedule a pickup from any operational hub with instant pricing.
-          </p>
+          <span className="eyebrow">
+            <PackageCheck size={13} />
+            <span>New Shipment</span>
+          </span>
+          <h1>Book Parcel</h1>
         </div>
       </div>
 
@@ -110,64 +122,83 @@ export default function BookParcelPage() {
         <form onSubmit={handleSubmit} className="card form-stack">
           {error && <div className="alert alert-error">{error}</div>}
           {bookedParcel && (
-            <div className="alert alert-success">
-              Parcel booked! Server Tracking ID:{' '}
-              <strong className="mono">{bookedParcel.trackingId}</strong> (₹
-              {bookedParcel.charge}).{' '}
-              <Link to="/my-parcels" className="inline-link">
-                View in My Parcels →
-              </Link>
+            <div className="alert alert-success alert-row">
+              <CheckCircle2 size={18} />
+              <span>
+                Booked <strong className="mono">{bookedParcel.trackingId}</strong>{' '}
+                · ₹{bookedParcel.charge}.{' '}
+                <Link to="/my-parcels" className="inline-link">
+                  View Parcels
+                </Link>
+              </span>
             </div>
           )}
 
           <label className="field">
             <span>Origin Hub</span>
-            <select
-              value={originHubId}
-              onChange={(e) => setOriginHubId(e.target.value)}
-              disabled={hubsLoading || hubs.length === 0}
-            >
-              {hubsLoading ? (
-                <option value="">Loading hubs...</option>
-              ) : hubs.length === 0 ? (
-                <option value="">No operational hubs available</option>
-              ) : (
-                hubs.map((hub) => (
-                  <option key={hub._id} value={hub._id}>
-                    {hub.name} — {hub.city} ({hub.pincode})
-                  </option>
-                ))
-              )}
-            </select>
+            <div className="input-icon-wrap">
+              <Building2 size={16} className="input-icon" />
+              <select
+                value={originHubId}
+                onChange={(e) => setOriginHubId(e.target.value)}
+                disabled={hubsLoading || hubs.length === 0}
+              >
+                {hubsLoading ? (
+                  <option value="">Loading hubs...</option>
+                ) : hubs.length === 0 ? (
+                  <option value="">No operational hubs</option>
+                ) : (
+                  hubs.map((hub) => (
+                    <option key={hub._id} value={hub._id}>
+                      {hub.name} — {hub.city} ({hub.pincode})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
           </label>
 
-          <label className="field">
-            <span>Destination City</span>
-            <input
-              type="text"
-              value={destinationCity}
-              onChange={(e) => setDestinationCity(e.target.value)}
-              placeholder="e.g., Surat, Vadodara, Rajkot"
-            />
-          </label>
+          <div className="field-row">
+            <label className="field">
+              <span>Destination City</span>
+              <div className="input-icon-wrap">
+                <MapPin size={16} className="input-icon" />
+                <input
+                  type="text"
+                  value={destinationCity}
+                  onChange={(e) => setDestinationCity(e.target.value)}
+                  placeholder="Surat, Vadodara..."
+                />
+              </div>
+            </label>
 
-          <label className="field">
-            <span>Weight (kg)</span>
-            <input
-              type="number"
-              min="0.1"
-              max="30"
-              step="0.1"
-              value={weightKg}
-              onChange={(e) => setWeightKg(e.target.value)}
-              placeholder="Enter weight in kg (0.1 - 30)"
-            />
-          </label>
+            <label className="field">
+              <span>Weight (kg)</span>
+              <div className="input-icon-wrap">
+                <Scale size={16} className="input-icon" />
+                <input
+                  type="number"
+                  min="0.1"
+                  max="30"
+                  step="0.1"
+                  value={weightKg}
+                  onChange={(e) => setWeightKg(e.target.value)}
+                  placeholder="2"
+                />
+              </div>
+            </label>
+          </div>
 
           <div className="field">
             <span>Service Type</span>
             <div className="radio-group">
-              <label className="radio-option">
+              <label
+                className={
+                  serviceType === 'standard'
+                    ? 'radio-option radio-option-active'
+                    : 'radio-option'
+                }
+              >
                 <input
                   type="radio"
                   name="serviceType"
@@ -175,13 +206,20 @@ export default function BookParcelPage() {
                   checked={serviceType === 'standard'}
                   onChange={(e) => setServiceType(e.target.value)}
                 />
+                <Truck size={18} className="radio-icon" />
                 <span>
                   <strong>Standard</strong>
-                  <small>Regular regional delivery (1× rate)</small>
+                  <small>1× rate</small>
                 </span>
               </label>
 
-              <label className="radio-option">
+              <label
+                className={
+                  serviceType === 'express'
+                    ? 'radio-option radio-option-active'
+                    : 'radio-option'
+                }
+              >
                 <input
                   type="radio"
                   name="serviceType"
@@ -189,21 +227,29 @@ export default function BookParcelPage() {
                   checked={serviceType === 'express'}
                   onChange={(e) => setServiceType(e.target.value)}
                 />
+                <Zap size={18} className="radio-icon" />
                 <span>
                   <strong>Express</strong>
-                  <small>Priority dispatch (1.5× rate)</small>
+                  <small>1.5× priority</small>
                 </span>
               </label>
             </div>
           </div>
 
           <div className="estimate-banner" aria-live="polite">
-            <div>
-              <span className="estimate-label">Estimated charge: ₹{estimatedCharge}</span>
-              <small className="estimate-formula">
-                ₹50 base + ₹20 × {Number(weightKg) > 0 ? weightKg : 0} kg
-                {serviceType === 'express' ? ' × 1.5 (Express)' : ''}
-              </small>
+            <div className="estimate-row">
+              <span className="estimate-icon">
+                <IndianRupee size={20} />
+              </span>
+              <div>
+                <span className="estimate-label">
+                  Estimated charge: ₹{estimatedCharge}
+                </span>
+                <small className="estimate-formula">
+                  ₹50 + ₹20 × {Number(weightKg) > 0 ? weightKg : 0} kg
+                  {serviceType === 'express' ? ' × 1.5' : ''}
+                </small>
+              </div>
             </div>
           </div>
 
@@ -212,18 +258,31 @@ export default function BookParcelPage() {
             className="btn btn-primary"
             disabled={submitting || hubsLoading}
           >
-            {submitting ? 'Booking Parcel...' : 'Confirm Booking'}
+            <span>{submitting ? 'Booking...' : 'Confirm Booking'}</span>
+            <ArrowRight size={16} />
           </button>
         </form>
 
         <aside className="card info-card">
-          <h2>Pricing Rules</h2>
-          <ul className="info-list">
-            <li>Base booking charge: ₹50</li>
-            <li>Weight rate: ₹20 per kg</li>
-            <li>Express multiplier: 1.5× total, rounded to nearest rupee</li>
-            <li>Example: 2 kg Express = (50 + 40) × 1.5 = ₹135</li>
-          </ul>
+          <h2>Rate Card</h2>
+          <div className="rate-rows">
+            <div className="rate-row">
+              <span>Base Fee</span>
+              <strong>₹50</strong>
+            </div>
+            <div className="rate-row">
+              <span>Per kg</span>
+              <strong>₹20 / kg</strong>
+            </div>
+            <div className="rate-row">
+              <span>Express</span>
+              <strong>1.5× total</strong>
+            </div>
+            <div className="rate-row">
+              <span>Max Weight</span>
+              <strong>30 kg</strong>
+            </div>
+          </div>
         </aside>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { AlertCircle, Filter, Loader2, Package, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ParcelCard from '../components/ParcelCard.jsx';
@@ -81,7 +82,7 @@ export default function MyParcelsPage() {
         navigate('/', { replace: true });
         return;
       }
-      setError(err.message || 'Unable to cancel parcel. Please try again.');
+      setError(err.message || 'Unable to cancel parcel.');
     }
   };
 
@@ -95,19 +96,21 @@ export default function MyParcelsPage() {
     <section className="page-container">
       <div className="page-header">
         <div>
+          <span className="eyebrow">
+            <Package size={13} />
+            <span>Shipments</span>
+          </span>
           <h1>My Parcels</h1>
-          <p className="page-subtitle">
-            Track live shipment statuses or cancel parcels that are still booked.
-          </p>
         </div>
         <Link to="/book" className="btn btn-primary">
-          + Book New Parcel
+          <Plus size={16} />
+          <span>Book Parcel</span>
         </Link>
       </div>
 
       <div className="toolbar-row">
         <label className="filter-select-label">
-          <span>Filter by status</span>
+          <Filter size={15} />
           <select
             aria-label="Filter parcels by status"
             value={statusFilter}
@@ -123,26 +126,29 @@ export default function MyParcelsPage() {
         </label>
         {!loading && !error && (
           <span className="parcel-count">
-            Showing {filteredParcels.length} of {parcels.length} parcel(s)
+            {filteredParcels.length} of {parcels.length}
           </span>
         )}
       </div>
 
       {loading && (
         <div className="card loading-state" role="status">
-          Loading your parcels...
+          <Loader2 size={20} className="spin" />
+          <span>Loading parcels...</span>
         </div>
       )}
 
       {!loading && error && (
-        <div className="alert alert-error" role="alert">
-          {error}
+        <div className="alert alert-error alert-row" role="alert">
+          <AlertCircle size={18} />
+          <span>{error}</span>
         </div>
       )}
 
       {!loading && !error && filteredParcels.length === 0 && (
         <div className="card empty-state">
-          <p>No parcels match the selected status.</p>
+          <Package size={28} />
+          <p>No parcels match this status.</p>
         </div>
       )}
 
