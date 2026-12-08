@@ -81,7 +81,7 @@ router.post('/login', async (req, res, next) => {
 
     const customer = await Customer.findOne({
       email: String(email).toLowerCase().trim(),
-    });
+    }).select('+password');
     if (!customer) {
       return res.status(401).json({
         success: false,

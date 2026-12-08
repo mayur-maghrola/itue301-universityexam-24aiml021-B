@@ -8,11 +8,7 @@ import { Parcel } from '../models/Parcel.js';
 
 const router = express.Router();
 
-const NEXT_STATUS_MAP = {
-  booked: 'in-transit',
-  'in-transit': 'out-for-delivery',
-  'out-for-delivery': 'delivered',
-};
+const FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
 
 function computeParcelCharge(weightKg, serviceType) {
   const base = 50 + 20 * Number(weightKg);
@@ -20,23 +16,17 @@ function computeParcelCharge(weightKg, serviceType) {
   return Math.round(base * multiplier);
 }
 
-async function generateUniqueTrackingId() {
-  const year = new Date().getFullYear();
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const candidate = `SP-${year}-${randomNum}`;
-    const exists = await Parcel.exists({ trackingId: candidate });
-    if (!exists) return candidate;
-  }
-  return `SP-${year}-${Date.now().toString().slice(-6)}`;
+function generateTrackingId() {
+  const randomDigits = Math.floor(100 + Math.random() * 900);
+  return `SP${Date.now()}${randomDigits}`;
 }
 
-// List the logged-in customer's parcels
+// List the logged-in customer's parcels (newest first, populated originHubId)
 router.get('/my', authGuard, authorize('customer'), async (req, res, next) => {
   try {
     const parcels = await Parcel.find({ customerId: req.user.id })
-      .populate('originHubId', 'name city pincode')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city');
     return res.status(200).json({
       success: true,
       parcels,
@@ -54,27 +44,22 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
     if (!mongoose.isValidObjectId(originHubId)) {
       return res.status(400).json({
         success: false,
-        message: 'Valid originHubId is required',
+        message: 'Origin hub does not exist or is not operational',
       });
     }
 
     const hub = await Hub.findById(originHubId);
-    if (!hub) {
-      return res.status(404).json({
-        success: false,
-        message: 'Origin hub not found',
-      });
-    }
-    if (!hub.isOperational) {
+    if (!hub || !hub.isOperational) {
       return res.status(400).json({
         success: false,
-        message: 'Selected origin hub is currently non-operational',
+        message: 'Origin hub does not exist or is not operational',
       });
     }
 
     const numericWeight = Number(weightKg);
+    // Server always computes charge and trackingId, ignoring any client-supplied values
     const charge = computeParcelCharge(numericWeight, serviceType);
-    const trackingId = await generateUniqueTrackingId();
+    const trackingId = generateTrackingId();
 
     const parcel = await Parcel.create({
       trackingId,
@@ -87,7 +72,7 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
       status: 'booked',
     });
 
-    await parcel.populate('originHubId', 'name city pincode');
+    await parcel.populate('originHubId', 'name city');
 
     return res.status(201).json({
       success: true,
@@ -98,7 +83,7 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
   }
 });
 
-// Cancel own parcel (Owner only: 403 if not the owner)
+// Cancel own parcel (Owner only, allowed only when status is 'booked')
 router.patch('/:id/cancel', authGuard, async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -124,13 +109,13 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
     if (parcel.status !== 'booked') {
       return res.status(400).json({
         success: false,
-        message: `Cannot cancel parcel in "${parcel.status}" status`,
+        message: `Cannot cancel parcel in "${parcel.status}" status; only booked parcels can be cancelled`,
       });
     }
 
     parcel.status = 'cancelled';
     await parcel.save();
-    await parcel.populate('originHubId', 'name city pincode');
+    await parcel.populate('originHubId', 'name city');
 
     return res.status(200).json({
       success: true,
@@ -141,7 +126,7 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
   }
 });
 
-// Move parcel to the next status (Agent only)
+// Move parcel forward one step along FLOW (Agent only)
 router.patch('/:id/status', authGuard, authorize('agent'), async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -157,20 +142,31 @@ router.patch('/:id/status', authGuard, authorize('agent'), async (req, res, next
       });
     }
 
-    const requestedStatus = req.body?.status;
-    const nextStatus = requestedStatus || NEXT_STATUS_MAP[parcel.status];
-
-    if (!nextStatus) {
+    const currentIndex = FLOW.indexOf(parcel.status);
+    if (currentIndex === -1 || currentIndex === FLOW.length - 1) {
       return res.status(400).json({
         success: false,
-        message: `Parcel in "${parcel.status}" status has no next transition`,
+        message: `Cannot advance parcel from "${parcel.status}" status`,
       });
     }
 
-    parcel.status = nextStatus;
+    const expectedNext = FLOW[currentIndex + 1];
+    const requestedStatus = req.body?.status;
+
+    if (requestedStatus !== undefined) {
+      const nextIndex = FLOW.indexOf(requestedStatus);
+      if (nextIndex !== currentIndex + 1) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from "${parcel.status}" to "${requestedStatus}". Allowed next status: "${expectedNext}"`,
+        });
+      }
+    }
+
+    parcel.status = expectedNext;
     await parcel.save();
     await parcel.populate('customerId', 'name email phone');
-    await parcel.populate('originHubId', 'name city pincode');
+    await parcel.populate('originHubId', 'name city');
 
     return res.status(200).json({
       success: true,
@@ -186,7 +182,7 @@ router.get('/', authGuard, authorize('agent', 'admin'), async (req, res, next) =
   try {
     const parcels = await Parcel.find()
       .populate('customerId', 'name email phone')
-      .populate('originHubId', 'name city pincode')
+      .populate('originHubId', 'name city')
       .sort({ createdAt: -1 });
     return res.status(200).json({
       success: true,

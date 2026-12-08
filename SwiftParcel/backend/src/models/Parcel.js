@@ -7,7 +7,6 @@ const parcelSchema = new mongoose.Schema(
       required: [true, 'Tracking ID is required'],
       unique: true,
       trim: true,
-      match: [/^SP-\d{4}-\d{4,6}$/, 'Tracking ID must match SP-YYYY-XXXX format'],
     },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -23,14 +22,12 @@ const parcelSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Destination city is required'],
       trim: true,
-      minlength: [2, 'Destination city must be at least 2 characters'],
-      maxlength: [80, 'Destination city cannot exceed 80 characters'],
     },
     weightKg: {
       type: Number,
       required: [true, 'Weight in kg is required'],
       min: [0.1, 'Minimum parcel weight is 0.1 kg'],
-      max: [100, 'Maximum parcel weight is 100 kg'],
+      max: [30, 'Maximum parcel weight is 30 kg'],
     },
     serviceType: {
       type: String,
@@ -38,13 +35,12 @@ const parcelSchema = new mongoose.Schema(
         values: ['standard', 'express'],
         message: 'Service type must be standard or express',
       },
-      required: [true, 'Service type is required'],
       default: 'standard',
     },
     charge: {
       type: Number,
       required: [true, 'Charge is required'],
-      min: [50, 'Charge cannot be less than ₹50'],
+      min: [0, 'Charge cannot be negative'],
     },
     status: {
       type: String,
@@ -53,7 +49,6 @@ const parcelSchema = new mongoose.Schema(
         message: 'Invalid parcel status',
       },
       default: 'booked',
-      required: true,
     },
   },
   {
@@ -61,5 +56,7 @@ const parcelSchema = new mongoose.Schema(
     collection: 'Parcel',
   }
 );
+
+parcelSchema.index({ customerId: 1, createdAt: -1 });
 
 export const Parcel = mongoose.model('Parcel', parcelSchema, 'Parcel');

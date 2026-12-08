@@ -64,8 +64,8 @@ export default function BookParcelPage() {
       setError('Please enter a destination city.');
       return;
     }
-    if (!Number.isFinite(parsedWeight) || parsedWeight < 0.1 || parsedWeight > 100) {
-      setError('Weight must be between 0.1 and 100 kg.');
+    if (!Number.isFinite(parsedWeight) || parsedWeight < 0.1 || parsedWeight > 30) {
+      setError('Weight must be between 0.1 and 30 kg.');
       return;
     }
 
@@ -156,11 +156,11 @@ export default function BookParcelPage() {
             <input
               type="number"
               min="0.1"
-              max="100"
+              max="30"
               step="0.1"
               value={weightKg}
               onChange={(e) => setWeightKg(e.target.value)}
-              placeholder="Enter weight in kg"
+              placeholder="Enter weight in kg (0.1 - 30)"
             />
           </label>
 
