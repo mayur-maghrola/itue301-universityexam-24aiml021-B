@@ -2,10 +2,17 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { authGuard } from '../middleware/authGuard.js';
 import { authorize } from '../middleware/authorize.js';
+import { validateParcel } from '../middleware/validateParcel.js';
 import { Hub } from '../models/Hub.js';
 import { Parcel } from '../models/Parcel.js';
 
 const router = express.Router();
+
+const NEXT_STATUS_MAP = {
+  booked: 'in-transit',
+  'in-transit': 'out-for-delivery',
+  'out-for-delivery': 'delivered',
+};
 
 function computeParcelCharge(weightKg, serviceType) {
   const base = 50 + 20 * Number(weightKg);
@@ -24,65 +31,74 @@ async function generateUniqueTrackingId() {
   return `SP-${year}-${Date.now().toString().slice(-6)}`;
 }
 
-// Get logged-in customer's parcels
-router.get('/my', authGuard, async (req, res, next) => {
+// List the logged-in customer's parcels
+router.get('/my', authGuard, authorize('customer'), async (req, res, next) => {
   try {
-    const parcels = await Parcel.find({ customerId: req.user._id })
+    const parcels = await Parcel.find({ customerId: req.user.id })
       .populate('originHubId', 'name city pincode')
       .sort({ createdAt: -1 });
-    return res.json({ parcels });
+    return res.status(200).json({
+      success: true,
+      parcels,
+    });
   } catch (err) {
     return next(err);
   }
 });
 
-// Book a new parcel
-router.post('/', authGuard, async (req, res, next) => {
+// Book a parcel (Customer)
+router.post('/', authGuard, authorize('customer'), validateParcel, async (req, res, next) => {
   try {
     const { originHubId, destinationCity, weightKg, serviceType } = req.body;
 
     if (!mongoose.isValidObjectId(originHubId)) {
-      return res.status(400).json({ message: 'Valid originHubId is required' });
+      return res.status(400).json({
+        success: false,
+        message: 'Valid originHubId is required',
+      });
     }
 
     const hub = await Hub.findById(originHubId);
-    if (!hub || !hub.isOperational) {
-      return res
-        .status(400)
-        .json({ message: 'Selected origin hub is unavailable or non-operational' });
+    if (!hub) {
+      return res.status(404).json({
+        success: false,
+        message: 'Origin hub not found',
+      });
+    }
+    if (!hub.isOperational) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected origin hub is currently non-operational',
+      });
     }
 
     const numericWeight = Number(weightKg);
-    if (!Number.isFinite(numericWeight) || numericWeight < 0.1 || numericWeight > 100) {
-      return res
-        .status(400)
-        .json({ message: 'weightKg must be between 0.1 and 100' });
-    }
-
-    const resolvedServiceType = serviceType || 'standard';
-    const charge = computeParcelCharge(numericWeight, resolvedServiceType);
+    const charge = computeParcelCharge(numericWeight, serviceType);
     const trackingId = await generateUniqueTrackingId();
 
     const parcel = await Parcel.create({
       trackingId,
-      customerId: req.user._id,
+      customerId: req.user.id,
       originHubId: hub._id,
-      destinationCity,
+      destinationCity: destinationCity.trim(),
       weightKg: numericWeight,
-      serviceType: resolvedServiceType,
+      serviceType,
       charge,
       status: 'booked',
     });
 
     await parcel.populate('originHubId', 'name city pincode');
 
-    return res.status(201).json({ parcel });
+    return res.status(201).json({
+      success: true,
+      parcel,
+    });
   } catch (err) {
     return next(err);
   }
 });
 
-// Cancel a booked parcel (accepts MongoDB _id or trackingId)
+// Cancel own parcel (Owner only: 403 if not the owner)
 router.patch('/:id/cancel', authGuard, async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -92,20 +108,22 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
 
     const parcel = await Parcel.findOne(query);
     if (!parcel) {
-      return res.status(404).json({ message: 'Parcel not found' });
+      return res.status(404).json({
+        success: false,
+        message: 'Parcel not found',
+      });
     }
 
-    if (
-      parcel.customerId.toString() !== req.user._id &&
-      req.user.role !== 'admin'
-    ) {
-      return res
-        .status(403)
-        .json({ message: 'You can only cancel your own parcels' });
+    if (parcel.customerId.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: only the parcel owner can cancel this parcel',
+      });
     }
 
     if (parcel.status !== 'booked') {
       return res.status(400).json({
+        success: false,
         message: `Cannot cancel parcel in "${parcel.status}" status`,
       });
     }
@@ -114,47 +132,66 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
     await parcel.save();
     await parcel.populate('originHubId', 'name city pincode');
 
-    return res.json({ parcel });
+    return res.status(200).json({
+      success: true,
+      parcel,
+    });
   } catch (err) {
     return next(err);
   }
 });
 
-// List all parcels (Agent / Admin only)
+// Move parcel to the next status (Agent only)
+router.patch('/:id/status', authGuard, authorize('agent'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const query = mongoose.isValidObjectId(id)
+      ? { _id: id }
+      : { trackingId: id };
+
+    const parcel = await Parcel.findOne(query);
+    if (!parcel) {
+      return res.status(404).json({
+        success: false,
+        message: 'Parcel not found',
+      });
+    }
+
+    const requestedStatus = req.body?.status;
+    const nextStatus = requestedStatus || NEXT_STATUS_MAP[parcel.status];
+
+    if (!nextStatus) {
+      return res.status(400).json({
+        success: false,
+        message: `Parcel in "${parcel.status}" status has no next transition`,
+      });
+    }
+
+    parcel.status = nextStatus;
+    await parcel.save();
+    await parcel.populate('customerId', 'name email phone');
+    await parcel.populate('originHubId', 'name city pincode');
+
+    return res.status(200).json({
+      success: true,
+      parcel,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// List all parcels (Agent / Admin)
 router.get('/', authGuard, authorize('agent', 'admin'), async (req, res, next) => {
   try {
     const parcels = await Parcel.find()
       .populate('customerId', 'name email phone')
       .populate('originHubId', 'name city pincode')
       .sort({ createdAt: -1 });
-    return res.json({ parcels });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-// Update parcel status (Agent / Admin only)
-router.patch('/:id/status', authGuard, authorize('agent', 'admin'), async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
-    const query = mongoose.isValidObjectId(id)
-      ? { _id: id }
-      : { trackingId: id };
-
-    const parcel = await Parcel.findOneAndUpdate(
-      query,
-      { status },
-      { new: true, runValidators: true }
-    )
-      .populate('customerId', 'name email phone')
-      .populate('originHubId', 'name city pincode');
-
-    if (!parcel) {
-      return res.status(404).json({ message: 'Parcel not found' });
-    }
-
-    return res.json({ parcel });
+    return res.status(200).json({
+      success: true,
+      parcels,
+    });
   } catch (err) {
     return next(err);
   }

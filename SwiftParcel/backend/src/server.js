@@ -11,6 +11,8 @@ import { ensureSeedData } from './seed.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Pipeline order: requestLogger -> cors/express.json -> routers -> 404 -> error handler
+app.use(requestLogger);
 app.use(
   cors({
     origin: process.env.CLIENT_URL || 'http://localhost:5173',
@@ -18,29 +20,53 @@ app.use(
   })
 );
 app.use(express.json());
-app.use(requestLogger);
 
 app.get('/api/v1/health', (req, res) => {
-  res.json({ status: 'ok', service: 'SwiftParcel API' });
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+    service: 'SwiftParcel API',
+  });
 });
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/hubs', hubRoutes);
 app.use('/api/v1/parcels', parcelRoutes);
 
-// Central error handler (handles Mongoose validation & duplicate key errors)
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route ${req.method} ${req.originalUrl} not found`,
+  });
+});
+
+// Global error handler returning structured JSON with no stack trace
 app.use((err, req, res, _next) => {
   if (err.name === 'ValidationError') {
     const messages = Object.values(err.errors).map((e) => e.message);
-    return res.status(400).json({ message: messages.join(', ') });
+    return res.status(400).json({
+      success: false,
+      message: messages.join(', '),
+    });
+  }
+  if (err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid identifier format',
+    });
   }
   if (err.code === 11000) {
-    return res.status(409).json({ message: 'Duplicate record already exists' });
+    return res.status(409).json({
+      success: false,
+      message: 'Duplicate record already exists',
+    });
   }
-  console.error(err);
-  return res
-    .status(err.status || 500)
-    .json({ message: err.message || 'Internal server error' });
+  console.error(err.message);
+  return res.status(err.status || 500).json({
+    success: false,
+    message: err.message || 'Internal server error',
+  });
 });
 
 async function startServer() {

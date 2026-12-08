@@ -12,7 +12,6 @@ export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState('customer');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,7 +54,6 @@ export default function LoginPage() {
         email: email.trim(),
         password,
         phone: phone.trim(),
-        role: selectedRole,
       });
       return;
     }
@@ -205,19 +203,6 @@ export default function LoginPage() {
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 />
               </label>
-
-              {mode === 'register' && (
-                <label className="field">
-                  <span>Role</span>
-                  <select
-                    value={selectedRole}
-                    onChange={(e) => setSelectedRole(e.target.value)}
-                  >
-                    <option value="customer">Customer</option>
-                    <option value="agent">Delivery Agent</option>
-                  </select>
-                </label>
-              )}
 
               <button
                 type="submit"

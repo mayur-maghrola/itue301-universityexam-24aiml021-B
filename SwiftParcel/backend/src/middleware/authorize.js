@@ -1,11 +1,15 @@
-export function authorize(...allowedRoles) {
+export function authorize(...roles) {
   return (req, res, next) => {
     if (!req.user) {
-      return res.status(401).json({ message: 'Authentication required' });
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required',
+      });
     }
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!roles.includes(req.user.role)) {
       return res.status(403).json({
-        message: `Access forbidden: requires role ${allowedRoles.join(' or ')}`,
+        success: false,
+        message: `Access forbidden: requires role ${roles.join(' or ')}`,
       });
     }
     return next();

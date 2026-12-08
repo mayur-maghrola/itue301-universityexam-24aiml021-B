@@ -11,12 +11,10 @@ function signToken(customer) {
   return jwt.sign(
     {
       id: customer._id.toString(),
-      email: customer.email,
       role: customer.role,
-      name: customer.name,
     },
     secret,
-    { expiresIn: '7d' }
+    { expiresIn: '1h' }
   );
 }
 
@@ -32,29 +30,36 @@ function sanitizeCustomer(customer) {
 
 router.post('/register', async (req, res, next) => {
   try {
-    const { name, email, password, phone, role } = req.body;
+    const { name, email, password, phone } = req.body || {};
     if (!password || String(password).length < 6) {
-      return res
-        .status(400)
-        .json({ message: 'Password must be at least 6 characters' });
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters',
+      });
     }
 
-    const existing = await Customer.findOne({ email: String(email || '').toLowerCase().trim() });
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const existing = await Customer.findOne({ email: normalizedEmail });
     if (existing) {
-      return res.status(409).json({ message: 'Email is already registered' });
+      return res.status(409).json({
+        success: false,
+        message: 'Email is already registered',
+      });
     }
 
     const hashedPassword = await bcrypt.hash(String(password), 10);
+    // Role is always forced to 'customer' regardless of any role field in req.body
     const customer = await Customer.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       phone,
-      role: role || 'customer',
+      role: 'customer',
     });
 
     const token = signToken(customer);
     return res.status(201).json({
+      success: true,
       customer: sanitizeCustomer(customer),
       token,
       role: customer.role,
@@ -66,25 +71,35 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     if (!email || !password) {
-      return res.status(400).json({ message: 'Email and password are required' });
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required',
+      });
     }
 
     const customer = await Customer.findOne({
       email: String(email).toLowerCase().trim(),
     });
     if (!customer) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password',
+      });
     }
 
     const isMatch = await bcrypt.compare(String(password), customer.password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password',
+      });
     }
 
     const token = signToken(customer);
-    return res.json({
+    return res.status(200).json({
+      success: true,
       customer: sanitizeCustomer(customer),
       token,
       role: customer.role,
@@ -96,11 +111,17 @@ router.post('/login', async (req, res, next) => {
 
 router.get('/me', authGuard, async (req, res, next) => {
   try {
-    const customer = await Customer.findById(req.user._id).select('-password');
+    const customer = await Customer.findById(req.user.id).select('-password');
     if (!customer) {
-      return res.status(404).json({ message: 'Account not found' });
+      return res.status(404).json({
+        success: false,
+        message: 'Account not found',
+      });
     }
-    return res.json({ customer });
+    return res.status(200).json({
+      success: true,
+      customer,
+    });
   } catch (err) {
     return next(err);
   }
