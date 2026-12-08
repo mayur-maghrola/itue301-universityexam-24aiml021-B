@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from 'react';
+import { useState } from 'react';
+import { AuthContext } from './authContext.js';
 
 const AUTH_STORAGE_KEY = 'swiftparcel_auth';
 
@@ -16,8 +17,6 @@ function readStoredAuth() {
     return { customer: null, token: null, role: null };
   }
 }
-
-export const AuthContext = createContext(null);
 
 /**
  * Provides global authentication state ({ customer, token, role })
@@ -64,12 +63,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 }
