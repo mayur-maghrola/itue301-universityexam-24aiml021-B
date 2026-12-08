@@ -19,7 +19,7 @@ function App() {
             <Suspense
               fallback={
                 <div className="page-container">
-                  <div className="card loading-state">Loading view...</div>
+                  <div className="card loading-state">Loading agent tools…</div>
                 </div>
               }
             >

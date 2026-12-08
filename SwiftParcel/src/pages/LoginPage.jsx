@@ -1,41 +1,69 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext.js';
+import { apiRequest } from '../utils/api.js';
 
 export default function LoginPage() {
   const { customer, token, role, login, logout } = useAuth();
   const navigate = useNavigate();
 
+  const [mode, setMode] = useState('login');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [selectedRole, setSelectedRole] = useState('customer');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const completeSignIn = (userEmail, userRole, displayName) => {
-    const mockToken = `demo-jwt-${userRole}-${Date.now()}`;
-    login({
-      customer: {
-        name: displayName,
-        email: userEmail,
-        role: userRole,
-      },
-      token: mockToken,
-      role: userRole,
-    });
-    navigate(userRole === 'agent' ? '/agent' : '/my-parcels');
+  const performAuth = async (endpoint, payload) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const data = await apiRequest(endpoint, {
+        method: 'POST',
+        body: payload,
+      });
+      login({
+        customer: data.customer,
+        token: data.token,
+        role: data.role || data.customer?.role,
+      });
+      const nextRole = data.role || data.customer?.role;
+      navigate(nextRole === 'agent' ? '/agent' : '/my-parcels');
+    } catch (err) {
+      setError(err.message || 'Authentication failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setError('');
-
     if (!email.trim() || !password.trim()) {
       setError('Please enter both email and password.');
       return;
     }
 
-    const derivedName = email.split('@')[0] || 'SwiftParcel User';
-    completeSignIn(email.trim(), selectedRole, derivedName);
+    if (mode === 'register') {
+      if (!name.trim() || !phone.trim()) {
+        setError('Please enter your full name and 10-digit phone number.');
+        return;
+      }
+      await performAuth('/api/v1/auth/register', {
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        phone: phone.trim(),
+        role: selectedRole,
+      });
+      return;
+    }
+
+    await performAuth('/api/v1/auth/login', {
+      email: email.trim(),
+      password,
+    });
   };
 
   return (
@@ -95,21 +123,74 @@ export default function LoginPage() {
           </div>
         ) : (
           <>
-            <h2>Sign in to SwiftParcel</h2>
+            <div className="auth-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={mode === 'login' ? 'auth-tab auth-tab-active' : 'auth-tab'}
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                }}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={mode === 'register' ? 'auth-tab auth-tab-active' : 'auth-tab'}
+                onClick={() => {
+                  setMode('register');
+                  setError('');
+                }}
+              >
+                Create Account
+              </button>
+            </div>
+
+            <h2>{mode === 'login' ? 'Sign in to SwiftParcel' : 'Create an account'}</h2>
             <p className="card-subtitle">
-              Use your account credentials or choose a quick demo role below.
+              {mode === 'login'
+                ? 'Authenticate against the SwiftParcel backend API.'
+                : 'Register a new Customer or Delivery Agent account.'}
             </p>
 
             {error && <div className="alert alert-error">{error}</div>}
 
             <form onSubmit={handleSubmit} className="form-stack">
+              {mode === 'register' && (
+                <>
+                  <label className="field">
+                    <span>Full Name</span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Aarav Patel"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>Phone (10 digits)</span>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="9876543210"
+                    />
+                  </label>
+                </>
+              )}
+
               <label className="field">
                 <span>Email</span>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="aarav@swiftparcel.in"
+                  placeholder="customer@swiftparcel.in"
                   autoComplete="email"
                 />
               </label>
@@ -121,37 +202,50 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  autoComplete="current-password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 />
               </label>
 
-              <label className="field">
-                <span>Role (Task 1 Preview)</span>
-                <select
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value)}
-                >
-                  <option value="customer">Customer</option>
-                  <option value="agent">Delivery Agent</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </label>
+              {mode === 'register' && (
+                <label className="field">
+                  <span>Role</span>
+                  <select
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value)}
+                  >
+                    <option value="customer">Customer</option>
+                    <option value="agent">Delivery Agent</option>
+                  </select>
+                </label>
+              )}
 
-              <button type="submit" className="btn btn-primary btn-block">
-                Sign In
+              <button
+                type="submit"
+                className="btn btn-primary btn-block"
+                disabled={submitting}
+              >
+                {submitting
+                  ? 'Please wait...'
+                  : mode === 'login'
+                    ? 'Sign In'
+                    : 'Register'}
               </button>
             </form>
 
             <div className="demo-divider">
-              <span>Quick Demo Sign-In</span>
+              <span>Seeded Demo Accounts</span>
             </div>
 
             <div className="demo-actions">
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={submitting}
                 onClick={() =>
-                  completeSignIn('customer@swiftparcel.in', 'customer', 'Aarav Patel')
+                  performAuth('/api/v1/auth/login', {
+                    email: 'customer@swiftparcel.in',
+                    password: 'Customer@123',
+                  })
                 }
               >
                 Demo Customer
@@ -159,8 +253,12 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={submitting}
                 onClick={() =>
-                  completeSignIn('agent@swiftparcel.in', 'agent', 'Riya Shah (Agent)')
+                  performAuth('/api/v1/auth/login', {
+                    email: 'agent@swiftparcel.in',
+                    password: 'Agent@123',
+                  })
                 }
               >
                 Demo Agent
