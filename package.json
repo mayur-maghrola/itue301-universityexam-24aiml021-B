@@ -1,0 +1,13 @@
+{
+  "name": "swiftparcel-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "dev:backend": "npm --prefix SwiftParcel/backend run dev",
+    "dev:frontend": "npm --prefix SwiftParcel/frontend run dev",
+    "seed": "npm --prefix SwiftParcel/backend run seed",
+    "build": "npm --prefix SwiftParcel/frontend run build",
+    "lint": "npm --prefix SwiftParcel/frontend run lint"
+  }
+}
