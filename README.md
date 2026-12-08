@@ -4,8 +4,12 @@ Full-stack MERN platform for parcel booking, live status tracking, and regional 
 
 ## Project Structure
 
-- `SwiftParcel/` — React + Vite frontend
-- `backend/` — Express + MongoDB (Mongoose) REST API (`/api/v1`)
+```text
+itue301-universityexam-24aiml021-B/
+└── SwiftParcel/
+    ├── frontend/   # React + Vite frontend
+    └── backend/    # Express + MongoDB (Mongoose) REST API (/api/v1)
+```
 
 ## MongoDB Database
 
@@ -14,16 +18,16 @@ Full-stack MERN platform for parcel booking, live status tracking, and regional 
 
 ## Running Locally
 
-1. **Backend (`backend/`)**
+1. **Backend (`SwiftParcel/backend/`)**
    ```bash
-   cd backend
+   cd SwiftParcel/backend
    npm install
    npm run seed
    npm run dev
    ```
-2. **Frontend (`SwiftParcel/`)**
+2. **Frontend (`SwiftParcel/frontend/`)**
    ```bash
-   cd SwiftParcel
+   cd SwiftParcel/frontend
    npm install
    npm run dev
    ```
