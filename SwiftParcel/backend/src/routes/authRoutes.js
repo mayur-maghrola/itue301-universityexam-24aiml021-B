@@ -11,6 +11,7 @@ function signToken(customer) {
   return jwt.sign(
     {
       id: customer._id.toString(),
+      email: customer.email,
       role: customer.role,
     },
     secret,

@@ -2,6 +2,7 @@ import cors from 'cors';
 import 'dotenv/config';
 import express from 'express';
 import { connectDB } from './config/db.js';
+import './listeners/notificationListener.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import authRoutes from './routes/authRoutes.js';
 import hubRoutes from './routes/hubRoutes.js';
@@ -17,6 +18,7 @@ app.use(
   cors({
     origin: process.env.CLIENT_URL || 'http://localhost:5173',
     credentials: true,
+    exposedHeaders: ['X-Cache'],
   })
 );
 app.use(express.json());

@@ -22,6 +22,7 @@ export function authGuard(req, res, next) {
     const decoded = jwt.verify(token, secret);
     req.user = {
       id: decoded.id,
+      email: decoded.email,
       role: decoded.role,
     };
     return next();

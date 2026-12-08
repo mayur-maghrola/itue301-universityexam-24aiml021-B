@@ -1,8 +1,10 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { parcelEvents } from '../events/parcelEvents.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { authorize } from '../middleware/authorize.js';
 import { validateParcel } from '../middleware/validateParcel.js';
+import { Customer } from '../models/Customer.js';
 import { Hub } from '../models/Hub.js';
 import { Parcel } from '../models/Parcel.js';
 
@@ -73,6 +75,18 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
     });
 
     await parcel.populate('originHubId', 'name city');
+
+    let customerEmail = req.user.email;
+    if (!customerEmail) {
+      const customerDoc = await Customer.findById(req.user.id).select('email').lean();
+      customerEmail = customerDoc?.email || 'unknown@swiftparcel.in';
+    }
+
+    parcelEvents.emit('parcel-booked', {
+      trackingId: parcel.trackingId,
+      destinationCity: parcel.destinationCity,
+      email: customerEmail,
+    });
 
     return res.status(201).json({
       success: true,

@@ -8,6 +8,7 @@
     "dev:frontend": "npm --prefix SwiftParcel/frontend run dev",
     "seed": "npm --prefix SwiftParcel/backend run seed",
     "build": "npm --prefix SwiftParcel/frontend run build",
+    "preview": "npm --prefix SwiftParcel/frontend run preview",
     "lint": "npm --prefix SwiftParcel/frontend run lint"
   }
 }
